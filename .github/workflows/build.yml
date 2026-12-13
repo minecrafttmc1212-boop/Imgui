@@ -1,0 +1,42 @@
+name: Build RMZ
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract src.zip
+        run: unzip -q src.zip -d src
+
+      - name: Get AML mod headers
+        run: |
+          curl -L -o aml.zip https://github.com/RusJJ/AndroidModLoader/archive/refs/heads/main.zip || true
+          if unzip -q aml.zip; then
+            cp -r AndroidModLoader-main/mod src/AML_ImGui/mod
+          else
+            cp -r src/RMZ_MENU/jni/mod src/AML_ImGui/mod
+          fi
+
+      - name: Build AML_ImGui (libDearImGui.so)
+        working-directory: src/AML_ImGui
+        run: $ANDROID_NDK_LATEST_HOME/ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk NDK_APPLICATION_MK=./Application.mk
+
+      - name: Build RMZ_MENU plugin
+        working-directory: src/RMZ_MENU
+        run: $ANDROID_NDK_LATEST_HOME/ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./jni/Android.mk NDK_APPLICATION_MK=./jni/Application.mk
+
+      - name: Collect
+        run: |
+          mkdir -p out/AML_ImGui out/RMZ_MENU
+          cp -r src/AML_ImGui/libs/* out/AML_ImGui/
+          cp -r src/RMZ_MENU/libs/* out/RMZ_MENU/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RMZ-build
+          path: out
